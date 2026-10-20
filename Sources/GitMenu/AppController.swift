@@ -16,6 +16,8 @@ final class AppController: NSObject, NSMenuDelegate {
     var localRepos: [LocalRepo] = []
     /// Status und Branches je lokalem Repo, Schlüssel ist `RepoEntry.id`.
     var details: [String: RepoDetails] = [:]
+    /// Jüngste Claude-Code-Session je lokalem Repo, Schlüssel ist `RepoEntry.id`.
+    var claudeSessions: [String: ClaudeSession] = [:]
     /// Laufende Aktionen („Pull“, „Clone“ …), Schlüssel ist `RepoEntry.id` bzw. `GitHubRepo.key`.
     var running: [String: String] = [:]
     var lastError: String?
@@ -122,6 +124,10 @@ final class AppController: NSObject, NSMenuDelegate {
                 collected[key] = value
             }
             return collected
+        }
+        if ExternalApp.claude.isInstalled {
+            let paths = repos.map(\.path)
+            claudeSessions = await Task.detached { ClaudeSessions.latest(for: paths) }.value
         }
         lastDetailsRefresh = Date()
         updateOpenMenu()
@@ -399,8 +405,14 @@ final class AppController: NSObject, NSMenuDelegate {
     // MARK: - Rückmeldungen
 
     func openInTerminal(_ folder: URL) {
-        guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
-        NSWorkspace.shared.open([folder], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+        ExternalApp.terminal.open(folder)
+    }
+
+    /// Setzt die letzte Session des Repos in Claude Code fort oder startet eine neue darin.
+    func openInClaude(_ folder: URL, continuing session: ClaudeSession?) {
+        guard let link = session.flatMap(ClaudeSessions.continueURL(for:)) ?? ClaudeSessions.newSessionURL(folder: folder)
+        else { return }
+        NSWorkspace.shared.open(link)
     }
 
     func notify(_ title: String, _ body: String) {

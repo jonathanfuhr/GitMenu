@@ -120,10 +120,52 @@ extension AppController {
         submenu.addItem(fetch)
 
         submenu.addItem(.separator())
-        submenu.addItem(ClosureMenuItem("Im Terminal öffnen", symbol: "terminal") { self.openInTerminal(entry.local.path) })
+        for openItem in openInItems(entry) {
+            submenu.addItem(openItem)
+        }
 
         item.submenu = submenu
         return item
+    }
+
+    /// „Im Terminal / In VS Code / In Claude öffnen“ – jeweils nur, wenn die App installiert ist.
+    private func openInItems(_ entry: RepoEntry) -> [NSMenuItem] {
+        let folder = entry.local.path
+        var items: [NSMenuItem] = []
+
+        if ExternalApp.terminal.isInstalled {
+            let terminal = ClosureMenuItem("Im Terminal öffnen") { self.openInTerminal(folder) }
+            terminal.image = ExternalApp.terminal.icon
+            items.append(terminal)
+        }
+        if ExternalApp.vsCode.isInstalled {
+            let vsCode = ClosureMenuItem("In VS Code öffnen") { ExternalApp.vsCode.open(folder) }
+            vsCode.image = ExternalApp.vsCode.icon
+            items.append(vsCode)
+        }
+        if ExternalApp.claude.isInstalled {
+            let session = claudeSessions[entry.id]
+            let claude = ClosureMenuItem("In Claude öffnen") { self.openInClaude(folder, continuing: session) }
+            claude.image = ExternalApp.claude.icon
+            if #available(macOS 14.4, *) {
+                claude.subtitle = session.map { "Weiter: \(Labels.shortened($0.title ?? "letzte Session"))" } ?? "Neue Session"
+            }
+            claude.toolTip = session == nil
+                ? "Startet eine neue Claude-Code-Session in diesem Ordner."
+                : "Setzt die letzte Claude-Code-Session fort. Mit ⌥ startet eine neue."
+            items.append(claude)
+
+            if session != nil {
+                // Bei gedrückter Wahltaste ersetzt dieser Eintrag den vorigen.
+                let fresh = ClosureMenuItem("Neue Session in Claude") { self.openInClaude(folder, continuing: nil) }
+                fresh.image = ExternalApp.claude.icon
+                fresh.isAlternate = true
+                fresh.keyEquivalentModifierMask = .option
+                claude.keyEquivalentModifierMask = []
+                items.append(fresh)
+            }
+        }
+        return items
     }
 
     private func branchItem(_ entry: RepoEntry, name: String, detail: RepoDetails?, enabled: Bool) -> NSMenuItem {
@@ -265,6 +307,8 @@ extension AppController {
                 }
                 var text = item.attributedTitle?.string ?? item.title
                 if item.isSectionHeader { text = "[\(text)]" }
+                if item.isAlternate { text = "⌥ " + text }
+                if #available(macOS 14.4, *), let subtitle = item.subtitle { text += "  ‹\(subtitle)›" }
                 if item.state == .on { text = "✓ " + text }
                 if !item.isEnabled, !item.isSectionHeader, item.submenu == nil { text += "   (inaktiv)" }
                 lines.append(indent + text)
@@ -292,6 +336,10 @@ enum Labels {
         if status.upstreamGone { return "Push (Branch auf GitHub neu anlegen)" }
         if status.upstream == nil { return "Push (Branch auf GitHub anlegen)" }
         return status.ahead > 0 ? "Push (\(commits(status.ahead)))" : "Push"
+    }
+
+    static func shortened(_ text: String, to length: Int = 40) -> String {
+        text.count > length ? String(text.prefix(length - 1)) + "…" : text
     }
 
     static func commits(_ count: Int, new: Bool = false) -> String {

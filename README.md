@@ -12,6 +12,9 @@ THD-Projektuebersicht   ↓1     ▸  Im Browser öffnen
                                   Fetch
                                   ────
                                   Im Terminal öffnen
+                                  In VS Code öffnen
+                                  In Claude öffnen
+                                    Weiter: Synology-Hetzner Backup-Strategie
 ── Nur auf GitHub ──
 Brandvault                     ▸  Im Browser öffnen
                                   Clonen …
@@ -51,6 +54,18 @@ Für Push, Pull und Clone über HTTPS gibt GitMenu dieses Token an git weiter. A
 - Lokale Repos, die nicht zum Konto gehören, erscheinen ebenfalls unter „Auf diesem Mac“.
 
 Der Status wird beim Öffnen des Menüs (höchstens alle 5 Sekunden) und jede Minute aktualisiert, die Repo-Liste von GitHub alle 10 Minuten oder mit „Aktualisieren“ (⌘R bei offenem Menü).
+
+## Öffnen in Terminal, VS Code und Claude
+
+Die drei Einträge erscheinen nur, wenn die jeweilige App installiert ist.
+
+**In Claude öffnen** springt in den Code-Tab der Claude-App:
+
+- Gibt es zum Repo schon eine (nicht archivierte) Claude-Code-Session, wird die zuletzt benutzte fortgesetzt (`claude://code/continue?session=…`). Die Unterzeile im Menü nennt ihren Titel.
+- Sonst öffnet sich eine neue Session mit dem Repo-Ordner (`claude://code/new?folder=…`). Kennt die Claude-App den Ordner noch nicht, fragt sie zuerst, ob sie ihm vertrauen soll.
+- Mit gedrückter ⌥-Taste wird daraus „Neue Session in Claude“, auch wenn es schon eine gibt.
+
+Die Sessions liest GitMenu aus `~/Library/Application Support/Claude/claude-code-sessions` (nur lesend). Zugeordnet wird über den Ordner, in dem die Session angelegt wurde, Worktree-Sessions zählen also zu ihrem Repo. Das Dateiformat ist nicht dokumentiert. Ändert es sich, findet GitMenu keine Sessions mehr und startet immer eine neue.
 
 ## Verhalten bei Problemen
 
