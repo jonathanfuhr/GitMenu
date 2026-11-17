@@ -124,6 +124,13 @@ extension AppController {
             submenu.addItem(openItem)
         }
 
+        submenu.addItem(.separator())
+        let lines = ClosureMenuItem("Codezeilen zählen", symbol: "chart.bar.doc.horizontal") {
+            self.showCodeCount(entry.local.path, name: name)
+        }
+        lines.toolTip = "Zählt Code-, Kommentar- und Leerzeilen wie VS Code Counter und zeigt sie in einem Fenster."
+        submenu.addItem(lines)
+
         item.submenu = submenu
         return item
     }

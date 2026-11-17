@@ -415,6 +415,12 @@ final class AppController: NSObject, NSMenuDelegate {
         NSWorkspace.shared.open(link)
     }
 
+    /// Zählt die Codezeilen des Repos und zeigt sie in einem eigenen Fenster.
+    func showCodeCount(_ folder: URL, name: String) {
+        guard interactive else { return }
+        CodeCounterWindows.shared.show(folder, name: name)
+    }
+
     func notify(_ title: String, _ body: String) {
         if interactive {
             Notifier.shared.post(title: title, body: body)

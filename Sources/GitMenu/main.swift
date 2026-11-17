@@ -1,4 +1,5 @@
 import AppKit
+import GitMenuCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,10 +9,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = AppController(interactive: true)
         controller.start()
         self.controller = controller
+
+        // Zum Ausprobieren: `GitMenu --show-count <Ordner>` öffnet gleich das Fenster mit den Codezeilen.
+        let arguments = CommandLine.arguments
+        if let flag = arguments.firstIndex(of: "--show-count"), flag + 1 < arguments.count {
+            let folder = URL(fileURLWithPath: arguments[flag + 1]).standardizedFileURL
+            controller.showCodeCount(folder, name: folder.lastPathComponent)
+        }
     }
 }
 
-if CommandLine.arguments.contains("--dump") {
+if let flag = CommandLine.arguments.firstIndex(of: "--count") {
+    // Zählt die Codezeilen eines Ordners und gibt das Ergebnis als Markdown aus.
+    let arguments = CommandLine.arguments
+    let folder = URL(fileURLWithPath: flag + 1 < arguments.count ? arguments[flag + 1] : ".").standardizedFileURL
+    Task {
+        do {
+            print(try await CodeCounter.count(in: folder).markdown(), terminator: "")
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
+    RunLoop.main.run()
+} else if CommandLine.arguments.contains("--dump") {
     // Testlauf ohne Menüleiste: lädt alles und gibt das Menü als Text aus.
     // Mit --gh wird die Anmeldung der GitHub-CLI genutzt, ohne sie zu speichern.
     _ = NSApplication.shared

@@ -15,6 +15,8 @@ THD-Projektuebersicht   ↓1     ▸  Im Browser öffnen
                                   In VS Code öffnen
                                   In Claude öffnen
                                     Weiter: Synology-Hetzner Backup-Strategie
+                                  ────
+                                  Codezeilen zählen
 ── Nur auf GitHub ──
 Brandvault                     ▸  Im Browser öffnen
                                   Clonen …
@@ -67,6 +69,18 @@ Die drei Einträge erscheinen nur, wenn die jeweilige App installiert ist.
 
 Die Sessions liest GitMenu aus `~/Library/Application Support/Claude/claude-code-sessions` (nur lesend). Zugeordnet wird über den Ordner, in dem die Session angelegt wurde, Worktree-Sessions zählen also zu ihrem Repo. Das Dateiformat ist nicht dokumentiert. Ändert es sich, findet GitMenu keine Sessions mehr und startet immer eine neue.
 
+## Codezeilen zählen
+
+„Codezeilen zählen“ im Untermenü eines lokalen Repos öffnet ein Fenster mit Code-, Kommentar- und Leerzeilen: je Sprache, als Ordnerbaum und je Datei, jede Spalte sortierbar. Gezählt wird bei jedem Öffnen neu und nur im Speicher. Anders als VS Code Counter legt GitMenu keinen `.VSCodeCounter`-Ordner und keine anderen Dateien im Repo an. „Als Markdown kopieren“ legt das Ergebnis als Tabellen in die Zwischenablage.
+
+Gezählt wird wie mit VS Code Counter in den Standardeinstellungen:
+
+- **Welche Dateien:** was git kennt, dazu neue, nicht ignorierte Dateien (`git ls-files --cached --others --exclude-standard`). Ausgelassen werden `node_modules`, `.vscode`, `.VSCodeCounter`, `.gitignore` und `.DS_Store`. Dateien in Sprachen, die VS Code Counter nicht kennt (Bilder, `.txt` ohne Sprache …), zählen nicht mit.
+- **Sprachen und Kommentarzeichen:** übernommen aus VS Code Counter und den Sprachdefinitionen von VS Code, siehe `Sources/GitMenuCore/CodeLanguages.swift`.
+- **Zeilenarten:** Eine Zeile ist Kommentar, wenn sie mit einem Kommentar beginnt und kein Code darauf steht. Zeilen in Blockkommentaren sind Kommentar, auch leere, Zeilen in mehrzeiligen Strings sind Code. Die leere Zeile nach dem letzten Zeilenumbruch zählt als Leerzeile mit.
+
+Doppelklick auf eine Datei öffnet sie in VS Code, ein Rechtsklick bietet „Im Finder zeigen“. ⌘R zählt neu, Esc oder ⌘W schließt das Fenster.
+
 ## Verhalten bei Problemen
 
 GitMenu löst nichts automatisch auf. Bei Konflikten, im Weg stehenden lokalen Änderungen, abgelehntem Push oder auseinandergelaufenen Branches erscheint ein Dialog mit Hinweis und dem Knopf „Im Terminal öffnen“. Git fragt dabei nie nach einer Eingabe: Merge-Nachrichten werden unverändert übernommen, und hängende Übertragungen brechen nach 30 Sekunden ab.
@@ -83,11 +97,23 @@ swift run GitMenu --dump --gh
 
 `--dump` gibt das komplette Menü als Text aus, ohne Menüleiste. `--gh` nutzt dafür die Anmeldung der GitHub-CLI, ohne sie zu speichern.
 
+```bash
+swift run GitMenu --count ~/GitHub/GitMenu
+```
+
+`--count <Ordner>` gibt die Codezeilen als Markdown aus, `--show-count <Ordner>` startet die App und öffnet gleich das Fenster dazu.
+
+Die Sprachtabelle wird aus der installierten VS-Code-Counter-Erweiterung und den Sprachen von VS Code erzeugt (braucht Node):
+
+```bash
+node scripts/make-code-languages.mjs > Sources/GitMenuCore/CodeLanguages.swift
+```
+
 | Ordner | Inhalt |
 |---|---|
-| `Sources/GitMenuCore` | GitHub-API, git-Aufrufe, Repo-Suche und Zuordnung, ohne Oberfläche |
-| `Sources/GitMenu` | Menüleisten-App (AppKit): Menü, Dialoge, Anmeldung, Einstellungen |
-| `Tests/GitMenuCoreTests` | Parser-Tests und Git-Tests gegen ein lokales Bare-Repo |
+| `Sources/GitMenuCore` | GitHub-API, git-Aufrufe, Repo-Suche und Zuordnung, Zeilenzähler, ohne Oberfläche |
+| `Sources/GitMenu` | Menüleisten-App (AppKit): Menü, Dialoge, Anmeldung, Einstellungen, Codezeilen-Fenster (SwiftUI) |
+| `Tests/GitMenuCoreTests` | Parser-Tests, Zeilenzähler und Git-Tests gegen ein lokales Bare-Repo |
 | `Support/Info.plist` | App-Bundle (`LSUIElement`: kein Dock-Symbol) |
 | `Support/AppIcon.icns` | App-Icon, erzeugt von `swift scripts/make-icon.swift Support/AppIcon.icns` |
 
