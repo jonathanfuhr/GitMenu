@@ -13,6 +13,14 @@ extension AppController {
         } else if isLoading && githubRepos.isEmpty {
             menu.addItem(.info("Lade Repos von GitHub …"))
         }
+        if let update = updater.available, let current = updater.currentVersion, interactive {
+            let item = ClosureMenuItem("Update auf \(update.version) installieren …", symbol: "arrow.down.app") {
+                self.updater.offer(update, current: current)
+            }
+            item.isEnabled = updater.state == .idle
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
         if let lastError {
             menu.addItem(.info(lastError, symbol: "exclamationmark.triangle"))
         }
@@ -72,8 +80,22 @@ extension AppController {
             autostart.state = launchesAtLogin ? .on : .off
             menu.addItem(autostart)
         }
+        if interactive {
+            let title = switch updater.state {
+            case .checking: "Suche nach Updates …"
+            case .installing: "Update wird installiert …"
+            case .idle: "Nach Updates suchen …"
+            }
+            let check = ClosureMenuItem(title, symbol: "arrow.triangle.2.circlepath.circle") {
+                Task { await self.updater.check(interactive: true) }
+            }
+            check.isEnabled = updater.state == .idle
+            if let version = updater.currentVersion { check.toolTip = "Installiert: GitMenu \(version)" }
+            menu.addItem(check)
+        }
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("GitMenu beenden", key: "q") { NSApp.terminate(nil) })
+        let quitTitle = updater.currentVersion.map { "GitMenu \($0) beenden" } ?? "GitMenu beenden"
+        menu.addItem(ClosureMenuItem(quitTitle, key: "q") { NSApp.terminate(nil) })
     }
 
     // MARK: - Repos

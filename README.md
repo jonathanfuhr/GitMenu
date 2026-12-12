@@ -3,27 +3,38 @@
 Eine Mac-App für die Menüleiste. Sie listet alle Repos deines GitHub-Kontos auf und erledigt für die lokalen Klone Pull, Push, Fetch und Branch-Wechsel. Repos, die noch nicht auf dem Mac liegen, lassen sich mit Ordnerauswahl klonen.
 
 ```
-THD-Projektuebersicht   ↓1     ▸  Im Browser öffnen
-                                  ~/Claude/BackupJob
-                                  Branch: main ▸
-                                  ────
-                                  Pull (1 neuer Commit)
-                                  Push
-                                  Fetch
-                                  ────
-                                  Im Terminal öffnen
-                                  In VS Code öffnen
-                                  In Claude öffnen
-                                    Weiter: Synology-Hetzner Backup-Strategie
-                                  ────
-                                  Codezeilen zählen
+── Auf diesem Mac ──
+mein-projekt   ● 2 ↓1   ▸  Im Browser öffnen
+                           ~/Claude/mein-projekt
+                           Branch: main ▸
+                           ────
+                           Pull (1 neuer Commit)
+                           Push
+                           Fetch
+                           ────
+                           Im Terminal öffnen
+                           In VS Code öffnen
+                           In Claude öffnen
+                             Weiter: Login-Seite überarbeiten
+                           ────
+                           Codezeilen zählen
 ── Nur auf GitHub ──
-Brandvault                     ▸  Im Browser öffnen
-                                  Clonen …
-                                  Vorhandenen Ordner zuweisen …
+website                 ▸  Im Browser öffnen
+                           Clonen …
+                           Vorhandenen Ordner zuweisen …
 ```
 
 Hinter dem Namen steht der Kurzstatus: `● 3` geänderte Dateien, `↑2` Commits zum Pushen, `↓1` Commits zum Pullen (Stand des letzten Fetch).
+
+## Installieren und aktualisieren
+
+1. Unter [Releases](https://github.com/jonathanfuhr/GitMenu/releases/latest) `GitMenu-<Version>.zip` herunterladen, entpacken und `GitMenu.app` nach `/Applications` ziehen.
+2. Beim ersten Start fragt macOS nach, weil die App aus dem Internet kommt. Ist das Release nicht notarisiert, unter *Systemeinstellungen → Datenschutz & Sicherheit* auf „Dennoch öffnen“ klicken.
+3. Im Menü „Beim Anmelden starten“ einschalten, wenn GitMenu immer laufen soll.
+
+Danach aktualisiert sich GitMenu selbst: Einmal am Tag fragt die App die [GitHub-Releases](https://github.com/jonathanfuhr/GitMenu/releases) nach einer neueren Version, dazu gibt es „Nach Updates suchen …“ im Menü. Gibt es eine, erscheint oben im Menü „Update auf … installieren …“. Ein Klick zeigt die Release-Notizen, lädt die ZIP, tauscht die App aus und startet sie neu.
+
+Installiert wird nur eine App, die mit der Developer ID des Projekts signiert ist (Team `ZE4XWHHK24`) und die Versionsnummer des Releases trägt. Für die Suche braucht es keine GitHub-Anmeldung. Liegt die App an einem Ort ohne Schreibrecht, öffnet der Updater stattdessen die Release-Seite.
 
 ## Bauen und starten
 
@@ -37,7 +48,9 @@ Voraussetzung: macOS 14 oder neuer, Xcode bzw. die Command Line Tools.
 open build/GitMenu.app
 ```
 
-Mit `./scripts/build-app.sh --install` landet die App zusätzlich in `/Applications`. Danach kann man im Menü „Beim Anmelden starten“ einschalten.
+Mit `./scripts/build-app.sh --install` landet die App zusätzlich in `/Applications`.
+
+Das Skript signiert mit der ersten „Developer ID Application“ im Schlüsselbund, sonst ad-hoc. Eine andere Identität setzt `GITMENU_SIGN_IDENTITY` (`-` erzwingt ad-hoc). Ad-hoc-Builds laufen lokal, werden aber vom Updater nicht installiert.
 
 ## Anmeldung bei GitHub
 
@@ -85,6 +98,8 @@ Doppelklick auf eine Datei öffnet sie in VS Code, ein Rechtsklick bietet „Im 
 
 GitMenu löst nichts automatisch auf. Bei Konflikten, im Weg stehenden lokalen Änderungen, abgelehntem Push oder auseinandergelaufenen Branches erscheint ein Dialog mit Hinweis und dem Knopf „Im Terminal öffnen“. Git fragt dabei nie nach einer Eingabe: Merge-Nachrichten werden unverändert übernommen, und hängende Übertragungen brechen nach 30 Sekunden ab.
 
+Damit das Laden nie hängen bleibt, fragt GitMenu höchstens 8 Repos gleichzeitig ab. Lokale Abfragen wie `git status` brechen nach 30 Sekunden ab, `gh auth token` nach 15 Sekunden und Anfragen an die GitHub-API nach 20 Sekunden ohne Antwort. Die Meldung im Menü unterscheidet dann zwischen „Keine Internetverbindung“, „GitHub antwortet nicht“ und „GitHub ist gerade nicht erreichbar“.
+
 ## Entwicklung
 
 ```bash
@@ -103,6 +118,8 @@ swift run GitMenu --count ~/GitHub/GitMenu
 
 `--count <Ordner>` gibt die Codezeilen als Markdown aus, `--show-count <Ordner>` startet die App und öffnet gleich das Fenster dazu.
 
+`build/GitMenu.app/Contents/MacOS/GitMenu --update` installiert ohne Dialog das neueste Release über dieses App-Bundle, etwa um den Updater an einer Kopie mit älterer Versionsnummer auszuprobieren.
+
 Die Sprachtabelle wird aus der installierten VS-Code-Counter-Erweiterung und den Sprachen von VS Code erzeugt (braucht Node):
 
 ```bash
@@ -116,8 +133,16 @@ node scripts/make-code-languages.mjs > Sources/GitMenuCore/CodeLanguages.swift
 | `Tests/GitMenuCoreTests` | Parser-Tests, Zeilenzähler und Git-Tests gegen ein lokales Bare-Repo |
 | `Support/Info.plist` | App-Bundle (`LSUIElement`: kein Dock-Symbol) |
 | `Support/AppIcon.icns` | App-Icon, erzeugt von `swift scripts/make-icon.swift Support/AppIcon.icns` |
+| `scripts/` | `build-app.sh` (App bauen und signieren), `release.sh` (GitHub-Release), Icon und Sprachtabelle |
 
-Die App ist ad-hoc signiert und nicht in einer Sandbox, weil sie git in beliebigen Ordnern aufrufen muss. Für die Weitergabe an andere Macs müsste sie mit einer Developer ID signiert und notarisiert werden.
+Die App läuft nicht in einer Sandbox, weil sie git in beliebigen Ordnern aufrufen muss.
+
+### Release veröffentlichen
+
+1. Version in `Support/Info.plist` erhöhen (`CFBundleShortVersionString` und `CFBundleVersion`) und committen.
+2. Release-Notizen in eine Datei schreiben und `./scripts/release.sh notizen.md` aufrufen.
+
+Das Skript baut und signiert die App, packt `GitMenu-<Version>.zip`, pusht den aktuellen Stand und legt das Release `v<Version>` an. Es bricht ab, wenn es nicht committete Änderungen gibt oder das Release schon existiert. Gibt es das notarytool-Profil `GitMenu`, wird vorher notarisiert. Einrichten einmalig mit `xcrun notarytool store-credentials GitMenu --apple-id <Apple-ID> --team-id ZE4XWHHK24` und einem app-spezifischen Passwort.
 
 ## Noch offen
 

@@ -9,6 +9,7 @@ final class AppController: NSObject, NSMenuDelegate {
     let interactive: Bool
     let settings = Settings()
     let menu = NSMenu()
+    let updater = Updater()
 
     var token: String?
     var login: String?
@@ -38,6 +39,7 @@ final class AppController: NSObject, NSMenuDelegate {
         super.init()
         menu.autoenablesItems = false
         menu.delegate = self
+        updater.onChange = { [weak self] in self?.updateOpenMenu() }
     }
 
     func start() {
@@ -50,6 +52,7 @@ final class AppController: NSObject, NSMenuDelegate {
         refreshLoop = Task { [weak self] in
             await self?.restoreLogin()
             await self?.reloadAll()
+            await self?.updater.checkIfDue()
             var minutes = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -60,6 +63,7 @@ final class AppController: NSObject, NSMenuDelegate {
                 } else {
                     await self?.refreshDetails()
                 }
+                await self?.updater.checkIfDue()
             }
         }
     }
@@ -134,7 +138,7 @@ final class AppController: NSObject, NSMenuDelegate {
 
     func updateStatusIcon() {
         guard let button = statusItem?.button else { return }
-        let busy = isLoading || !running.isEmpty
+        let busy = isLoading || !running.isEmpty || updater.state == .installing
         let image = NSImage(
             systemSymbolName: busy ? "arrow.triangle.2.circlepath" : "arrow.triangle.branch",
             accessibilityDescription: "GitMenu")

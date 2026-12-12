@@ -138,3 +138,38 @@ struct GitHubAPITests {
         ]
         """
 }
+
+@Suite("Updates")
+struct UpdateTests {
+    @Test("Vergleicht Versionen")
+    func comparesVersions() throws {
+        let v = { (text: String) in try #require(AppVersion(text)) }
+        #expect(try v("0.4.0") > v("0.3.1"))
+        #expect(try v("v0.10.0") > v("0.9.9"))
+        #expect(try v("1.0") == v("1.0.0"))
+        #expect(try !(v("0.3.1") > v("0.3.1")))
+        #expect(AppVersion("0.4.0-beta") == nil)
+        #expect(AppVersion("") == nil)
+    }
+
+    @Test("Liest Release mit ZIP")
+    func readsRelease() throws {
+        let json = """
+        {"tag_name": "v0.4.0", "body": "Neu", "html_url": "https://github.com/jonathanfuhr/GitMenu/releases/tag/v0.4.0",
+         "draft": false, "prerelease": false,
+         "assets": [{"name": "Quelltext.tar.gz", "browser_download_url": "https://example.com/a"},
+                    {"name": "GitMenu-0.4.0.zip", "browser_download_url": "https://example.com/GitMenu-0.4.0.zip"}]}
+        """
+        let release = try #require(try UpdateChecker.release(fromJSON: Data(json.utf8)))
+        #expect(release.version.description == "0.4.0")
+        #expect(release.downloadURL.lastPathComponent == "GitMenu-0.4.0.zip")
+    }
+
+    @Test("Ignoriert Vorabversionen und Releases ohne ZIP")
+    func ignoresUnusable() throws {
+        let pre = #"{"tag_name": "v0.5.0", "html_url": "https://x.y", "draft": false, "prerelease": true, "assets": [{"name": "GitMenu-0.5.0.zip", "browser_download_url": "https://x.y/z"}]}"#
+        let bare = #"{"tag_name": "v0.5.0", "html_url": "https://x.y", "draft": false, "prerelease": false, "assets": []}"#
+        #expect(try UpdateChecker.release(fromJSON: Data(pre.utf8)) == nil)
+        #expect(try UpdateChecker.release(fromJSON: Data(bare.utf8)) == nil)
+    }
+}

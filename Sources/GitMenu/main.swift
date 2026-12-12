@@ -33,6 +33,28 @@ if let flag = CommandLine.arguments.firstIndex(of: "--count") {
         }
     }
     RunLoop.main.run()
+} else if CommandLine.arguments.contains("--update") {
+    // Zum Ausprobieren des Updaters ohne Dialoge: installiert das neueste Release über dieses App-Bundle.
+    _ = NSApplication.shared
+    Task { @MainActor in
+        let updater = Updater()
+        do {
+            guard let current = updater.currentVersion, updater.canInstall else {
+                throw UpdateError("Läuft nicht aus einem beschreibbaren GitMenu.app-Bundle.")
+            }
+            guard let release = try await UpdateChecker().latestRelease(), release.version > current else {
+                print("Aktuell: \(current)")
+                exit(0)
+            }
+            try await updater.downloadAndReplace(release)
+            print("Aktualisiert: \(current) → \(release.version)")
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            exit(1)
+        }
+    }
+    RunLoop.main.run()
 } else if CommandLine.arguments.contains("--dump") {
     // Testlauf ohne Menüleiste: lädt alles und gibt das Menü als Text aus.
     // Mit --gh wird die Anmeldung der GitHub-CLI genutzt, ohne sie zu speichern.

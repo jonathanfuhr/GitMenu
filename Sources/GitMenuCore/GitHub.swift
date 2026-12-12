@@ -132,6 +132,15 @@ public struct GitHubClient: Sendable {
         return URLSession(configuration: configuration)
     }()
 
+    /// Für Downloads wie die ZIP eines Updates: mehr Zeit für die ganze Übertragung.
+    public static let downloadSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 600
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
