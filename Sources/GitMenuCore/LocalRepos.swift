@@ -11,6 +11,8 @@ public struct LocalRepo: Sendable, Hashable {
 
 public enum RepoScanner {
     public static let defaultMaxDepth = 3
+    /// So viele Repos werden gleichzeitig abgefragt – Dutzende git-Prozesse auf einmal bremsen nur.
+    public static let maxConcurrentGitCalls = 8
 
     /// Ordner, in denen keine eigenen Repos zu erwarten sind und die nur Zeit kosten.
     private static let skippedFolders: Set<String> = ["node_modules", "DerivedData", "Pods"]
@@ -23,16 +25,9 @@ public enum RepoScanner {
             .map(\.standardizedFileURL)
             .filter { seen.insert($0.path).inserted }
 
-        return await withTaskGroup(of: LocalRepo?.self) { group in
-            for path in candidates {
-                group.addTask { await inspect(path, git: git) }
-            }
-            var repos: [LocalRepo] = []
-            for await repo in group {
-                if let repo { repos.append(repo) }
-            }
-            return repos
-        }
+        return await candidates
+            .concurrentMap(limit: maxConcurrentGitCalls) { await inspect($0, git: git) }
+            .compactMap { $0 }
     }
 
     /// Findet Ordner mit `.git` bis `maxDepth` Ebenen unter den Wurzeln. In gefundene Repos wird nicht weiter abgestiegen.

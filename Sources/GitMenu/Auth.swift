@@ -19,7 +19,7 @@ enum GitHubCLI {
 
     static func token() async -> String? {
         guard let gh = executable,
-              let result = try? await Shell.run(gh, ["auth", "token", "--hostname", "github.com"]),
+              let result = try? await Shell.run(gh, ["auth", "token", "--hostname", "github.com"], timeout: .seconds(15)),
               result.succeeded
         else { return nil }
         let token = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)

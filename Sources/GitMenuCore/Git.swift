@@ -17,8 +17,15 @@ public struct Git: Sendable {
         self.token = token
     }
 
-    public func run(_ arguments: [String], in directory: URL? = nil, input: Data? = nil) async throws -> CommandResult {
-        try await Shell.run(Self.executable, baseArguments + arguments, in: directory, environment: environment, input: input)
+    /// Höchstdauer für lokale Abfragen wie `status` – sie dürfen das Laden nie aufhalten.
+    public static let queryTimeout: Duration = .seconds(30)
+
+    public func run(
+        _ arguments: [String], in directory: URL? = nil, input: Data? = nil, timeout: Duration? = nil
+    ) async throws -> CommandResult {
+        try await Shell.run(
+            Self.executable, baseArguments + arguments,
+            in: directory, environment: environment, input: input, timeout: timeout)
     }
 
     private var baseArguments: [String] {
@@ -53,7 +60,7 @@ public struct Git: Sendable {
 extension Git {
     public func status(at path: URL) async -> RepoStatus? {
         // --no-optional-locks: nicht mit gleichzeitig laufenden git-Befehlen um index.lock streiten.
-        guard let result = try? await run(["--no-optional-locks", "status", "--porcelain=v2", "--branch"], in: path),
+        guard let result = try? await run(["--no-optional-locks", "status", "--porcelain=v2", "--branch"], in: path, timeout: Self.queryTimeout),
               result.succeeded
         else { return nil }
         return RepoStatus(porcelainV2: result.stdout)
@@ -61,7 +68,7 @@ extension Git {
 
     /// Lokale Branches und die, die es nur auf `remote` gibt.
     public func branches(at path: URL, remote: String?) async -> BranchList {
-        guard let result = try? await run(["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"], in: path),
+        guard let result = try? await run(["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"], in: path, timeout: Self.queryTimeout),
               result.succeeded
         else { return BranchList() }
 
@@ -82,7 +89,7 @@ extension Git {
     }
 
     public func remotes(at path: URL) async -> [GitRemoteURL] {
-        guard let result = try? await run(["config", "--get-regexp", #"^remote\..*\.url$"#], in: path),
+        guard let result = try? await run(["config", "--get-regexp", #"^remote\..*\.url$"#], in: path, timeout: Self.queryTimeout),
               result.succeeded
         else { return [] }
 

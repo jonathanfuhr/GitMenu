@@ -47,12 +47,24 @@ public enum GitHubError: LocalizedError {
     case unauthorized
     case http(Int, String)
     case invalidResponse
+    case network(URLError)
 
     public var errorDescription: String? {
         switch self {
         case .unauthorized: "GitHub lehnt die Anmeldung ab. Bitte neu verbinden."
         case let .http(code, message): "GitHub meldet Fehler \(code): \(message)"
         case .invalidResponse: "GitHub hat unerwartet geantwortet."
+        case let .network(error):
+            switch error.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                "Keine Internetverbindung."
+            case .timedOut:
+                "GitHub antwortet nicht (Zeitüberschreitung)."
+            case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost:
+                "GitHub ist gerade nicht erreichbar."
+            default:
+                "Verbindung zu GitHub fehlgeschlagen: \(error.localizedDescription)"
+            }
         }
     }
 }
@@ -90,7 +102,12 @@ public struct GitHubClient: Sendable {
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("GitMenu", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await Self.session.data(for: request)
+        } catch let error as URLError {
+            throw GitHubError.network(error)
+        }
         guard let http = response as? HTTPURLResponse else { throw GitHubError.invalidResponse }
         switch http.statusCode {
         case 200..<300:
@@ -104,6 +121,16 @@ public struct GitHubClient: Sendable {
             throw GitHubError.http(http.statusCode, message)
         }
     }
+
+    /// Eigene Sitzung mit kurzen Fristen: lieber eine klare Fehlermeldung als minutenlanges Warten.
+    static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 60
+        configuration.waitsForConnectivity = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()

@@ -115,16 +115,10 @@ final class AppController: NSObject, NSMenuDelegate {
     func refreshDetails() async {
         let git = self.git
         let repos = localRepos
-        details = await withTaskGroup(of: (String, RepoDetails).self) { group in
-            for repo in repos {
-                group.addTask { (repo.path.path, await git.details(of: repo)) }
-            }
-            var collected: [String: RepoDetails] = [:]
-            for await (key, value) in group {
-                collected[key] = value
-            }
-            return collected
+        let collected = await repos.concurrentMap(limit: RepoScanner.maxConcurrentGitCalls) { repo in
+            (repo.path.path, await git.details(of: repo))
         }
+        details = Dictionary(collected, uniquingKeysWith: { _, new in new })
         if ExternalApp.claude.isInstalled {
             let paths = repos.map(\.path)
             claudeSessions = await Task.detached { ClaudeSessions.latest(for: paths) }.value
