@@ -4,8 +4,8 @@
 #
 #   ./scripts/release.sh notizen.md
 #
-# Notarisiert wird, wenn es das notarytool-Profil "GitMenu" gibt. Einrichten einmalig mit:
-#   xcrun notarytool store-credentials GitMenu --apple-id <Apple-ID> --team-id ZE4XWHHK24
+# Notarisiert wird mit dem ersten vorhandenen notarytool-Profil aus GITMENU_NOTARY_PROFILE,
+# "GitMenu" oder "thd-notary" (gleiches Team ZE4XWHHK24, das teilen sich die Projekte).
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -29,14 +29,28 @@ codesign --verify --strict --verbose=1 build/GitMenu.app
 rm -f "$zip"
 ditto -c -k --keepParent build/GitMenu.app "$zip"
 
-if xcrun notarytool history --keychain-profile GitMenu >/dev/null 2>&1; then
-  xcrun notarytool submit "$zip" --keychain-profile GitMenu --wait
+profile=""
+for candidate in ${GITMENU_NOTARY_PROFILE:-} GitMenu thd-notary; do
+  if xcrun notarytool history --keychain-profile "$candidate" >/dev/null 2>&1; then
+    profile="$candidate"
+    break
+  fi
+done
+
+if [[ -n "$profile" ]]; then
+  echo "Notarisiere mit Profil „$profile“ …"
+  result="$(xcrun notarytool submit "$zip" --keychain-profile "$profile" --wait 2>&1)"
+  echo "$result" | tail -3
+  if ! echo "$result" | grep -q "status: Accepted"; then
+    echo "Notarisierung abgelehnt – Details: xcrun notarytool log <id> --keychain-profile $profile" >&2
+    exit 1
+  fi
   xcrun stapler staple build/GitMenu.app
   rm -f "$zip"
   ditto -c -k --keepParent build/GitMenu.app "$zip"
   echo "Notarisiert."
 else
-  echo "Kein notarytool-Profil „GitMenu“ – Release ist signiert, aber nicht notarisiert."
+  echo "Kein notarytool-Profil gefunden – Release ist signiert, aber nicht notarisiert."
 fi
 
 git push origin HEAD

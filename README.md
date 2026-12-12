@@ -29,7 +29,7 @@ Hinter dem Namen steht der Kurzstatus: `● 3` geänderte Dateien, `↑2` Commit
 ## Installieren und aktualisieren
 
 1. Unter [Releases](https://github.com/jonathanfuhr/GitMenu/releases/latest) `GitMenu-<Version>.zip` herunterladen, entpacken und `GitMenu.app` nach `/Applications` ziehen.
-2. Beim ersten Start fragt macOS nach, weil die App aus dem Internet kommt. Ist das Release nicht notarisiert, unter *Systemeinstellungen → Datenschutz & Sicherheit* auf „Dennoch öffnen“ klicken.
+2. Beim ersten Start fragt macOS einmal nach, weil die App aus dem Internet kommt. Die Releases sind signiert und von Apple notarisiert, „Öffnen“ genügt.
 3. Im Menü „Beim Anmelden starten“ einschalten, wenn GitMenu immer laufen soll.
 
 Danach aktualisiert sich GitMenu selbst: Einmal am Tag fragt die App die [GitHub-Releases](https://github.com/jonathanfuhr/GitMenu/releases) nach einer neueren Version, dazu gibt es „Nach Updates suchen …“ im Menü. Gibt es eine, erscheint oben im Menü „Update auf … installieren …“. Ein Klick zeigt die Release-Notizen, lädt die ZIP, tauscht die App aus und startet sie neu.
@@ -142,7 +142,7 @@ Die App läuft nicht in einer Sandbox, weil sie git in beliebigen Ordnern aufruf
 1. Version in `Support/Info.plist` erhöhen (`CFBundleShortVersionString` und `CFBundleVersion`) und committen.
 2. Release-Notizen in eine Datei schreiben und `./scripts/release.sh notizen.md` aufrufen.
 
-Das Skript baut und signiert die App, packt `GitMenu-<Version>.zip`, pusht den aktuellen Stand und legt das Release `v<Version>` an. Es bricht ab, wenn es nicht committete Änderungen gibt oder das Release schon existiert. Gibt es das notarytool-Profil `GitMenu`, wird vorher notarisiert. Einrichten einmalig mit `xcrun notarytool store-credentials GitMenu --apple-id <Apple-ID> --team-id ZE4XWHHK24` und einem app-spezifischen Passwort.
+Das Skript baut und signiert die App, packt `GitMenu-<Version>.zip`, pusht den aktuellen Stand und legt das Release `v<Version>` an. Es bricht ab, wenn es nicht committete Änderungen gibt oder das Release schon existiert. Vorher wird notarisiert, mit dem ersten vorhandenen notarytool-Profil aus `GITMENU_NOTARY_PROFILE`, `GitMenu` oder `thd-notary`. Lehnt Apple ab, bricht das Skript ab. Ein eigenes Profil richtet man einmalig mit `xcrun notarytool store-credentials GitMenu --apple-id <Apple-ID> --team-id ZE4XWHHK24` und einem app-spezifischen Passwort ein.
 
 ## Noch offen
 
