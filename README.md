@@ -150,3 +150,9 @@ Das Skript baut und signiert die App, packt `GitMenu-<Version>.zip`, pusht den a
 - Commit aus dem Menü (mit Nachricht)
 - Fortschrittsanzeige beim Klonen großer Repos
 - Suchfeld, wenn die Liste lang wird
+
+## Lizenz
+
+Copyright (C) 2026 jonathanfuhr
+
+GitMenu ist freie Software unter der [GNU General Public License Version 3](LICENSE). Du darfst es nutzen, verändern und weitergeben, auch kommerziell. Wer eine veränderte oder unveränderte Fassung weitergibt, muss sie ebenfalls unter der GPL-3.0 und mit dem vollständigen Quellcode weitergeben.
