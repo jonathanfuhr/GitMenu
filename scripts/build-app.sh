@@ -16,6 +16,8 @@ cp "$bin/GitMenu" "$app/Contents/MacOS/GitMenu"
 cp Support/Info.plist "$app/Contents/Info.plist"
 # Icon neu zeichnen mit: swift scripts/make-icon.swift Support/AppIcon.icns
 cp Support/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# Die GPL verlangt, dass der Lizenztext mit der App weitergegeben wird.
+cp LICENSE "$app/Contents/Resources/LICENSE"
 
 identity="${GITMENU_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 if [[ -n "$identity" && "$identity" != "-" ]]; then
